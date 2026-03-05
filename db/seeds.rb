@@ -1,5 +1,7 @@
 ActiveRecord::Base.transaction do
-  ["Admin", "Mechanic", "Customer"].each do |role|
+  ROLES = ["Admin", "Mechanic", "Customer"]
+
+  ROLES.each do |role|
     Role.find_or_create_by!(name: role)
   end
 

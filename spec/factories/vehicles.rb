@@ -1,6 +1,6 @@
 FactoryBot.define do
   factory :vehicle do
-    owner
+    owner { association :user }
 
     sequence(:license_plate) { |n| "ABC-#{n}" }
 

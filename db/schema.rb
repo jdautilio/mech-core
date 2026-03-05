@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_05_023509) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_05_024808) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -30,6 +30,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_023509) do
     t.string "name", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_roles_on_name", unique: true
+  end
+
+  create_table "service_records", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.decimal "amount_paid", precision: 10, scale: 2
+    t.datetime "created_at", null: false
+    t.string "customer_notes"
+    t.text "description"
+    t.string "internal_notes"
+    t.decimal "labor_cost", precision: 10, scale: 2
+    t.uuid "mechanic_id"
+    t.integer "milage"
+    t.boolean "paid", default: false
+    t.decimal "parts_cost", precision: 10, scale: 2
+    t.string "service_type"
+    t.decimal "total_cost", precision: 10, scale: 2
+    t.datetime "updated_at", null: false
+    t.uuid "vehicle_id", null: false
+    t.index ["mechanic_id"], name: "index_service_records_on_mechanic_id"
+    t.index ["vehicle_id"], name: "index_service_records_on_vehicle_id"
   end
 
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -60,5 +79,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_023509) do
 
   add_foreign_key "role_users", "roles"
   add_foreign_key "role_users", "users"
+  add_foreign_key "service_records", "users", column: "mechanic_id"
+  add_foreign_key "service_records", "vehicles"
   add_foreign_key "vehicles", "users", column: "owner_id"
 end
