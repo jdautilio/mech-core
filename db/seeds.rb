@@ -6,11 +6,10 @@ ActiveRecord::Base.transaction do
   end
 
   if Rails.env.development?
-    User.find_or_create_by!(
-      email: "admin@test.com",
-      password: "dfdfdfdf",
-      first_name: "Admin",
-      last_name: "Test"
-    )
+    User.find_or_create_by!(email: "admin@test.com") do |user|
+      user.password   = "dfdfdfdf"
+      user.first_name = "admin"
+      user.last_name  = "test"
+    end
   end
 end
