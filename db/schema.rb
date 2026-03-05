@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_05_021525) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_05_023509) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -45,6 +45,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_021525) do
     t.index ["national_id"], name: "index_users_on_national_id", unique: true
   end
 
+  create_table "vehicles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "brand"
+    t.string "color"
+    t.datetime "created_at", null: false
+    t.string "license_plate"
+    t.string "model"
+    t.uuid "owner_id", null: false
+    t.datetime "updated_at", null: false
+    t.integer "year"
+    t.index ["license_plate"], name: "index_vehicles_on_license_plate", unique: true
+    t.index ["owner_id"], name: "index_vehicles_on_owner_id"
+  end
+
   add_foreign_key "role_users", "roles"
   add_foreign_key "role_users", "users"
+  add_foreign_key "vehicles", "users", column: "owner_id"
 end

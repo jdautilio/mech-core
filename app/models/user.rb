@@ -8,6 +8,7 @@ class User < ApplicationRecord
 
   has_many :role_users, dependent: :destroy
   has_many :roles, through: :role_users
+  has_many :vehicles, inverse_of: :owner, dependent: :destroy
 
   normalizes :email, with: ->(e) { e.strip.downcase }
 end

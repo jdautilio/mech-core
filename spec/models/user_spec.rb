@@ -58,4 +58,15 @@ RSpec.describe User, type: :model do
       expect(duplicate_user.errors[:national_id]).to include("has already been taken")
     end
   end
+
+  describe "validations" do
+    it "has many roles" do
+      user = User.new(user_params)
+      role = create(:role)
+
+      user.roles << role
+
+      expect(user.roles).to match_array([role])
+    end
+  end
 end
