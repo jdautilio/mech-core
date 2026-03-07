@@ -14,4 +14,5 @@ module Users
     private
 
     attr_reader :user, :user_params
+  end
 end
