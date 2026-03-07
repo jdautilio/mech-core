@@ -54,3 +54,5 @@ group :development, :test do
   gem "factory_bot_rails"
   gem "rspec-rails"
 end
+
+gem "pundit", "~> 2.5"

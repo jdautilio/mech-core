@@ -11,4 +11,16 @@ class User < ApplicationRecord
   has_many :vehicles, inverse_of: :owner, dependent: :destroy
 
   normalizes :email, with: ->(e) { e.strip.downcase }
+
+  scope :with_role, ->(role_name) {
+    joins(:roles).where(roles: { name: role_name })
+  }
+
+  scope :with_roles, ->(role_names) {
+    joins(:roles).where(roles: { name: role_names }).distinct
+  }
+
+  def has_role?(role_name)
+    roles.exists?(name: role_name.to_s.downcase)
+  end
 end
