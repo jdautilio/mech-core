@@ -1,9 +1,9 @@
 require "rails_helper"
 
 RSpec.describe UserPolicy, type: :policy do
-  let(:superadmin_role) { Role.find_or_create_by!(name: "superadmin") }
-  let(:admin_role)      { Role.find_or_create_by!(name: "admin") }
-  let(:mechanic_role)   { Role.find_or_create_by!(name: "mechanic") }
+  let(:superadmin_role) { Role.find_or_create_by!(name: "superadmin") { |r| r.code = 1 } }
+  let(:admin_role)      { Role.find_or_create_by!(name: "admin")      { |r| r.code = 2 } }
+  let(:mechanic_role)   { Role.find_or_create_by!(name: "mechanic")   { |r| r.code = 3 } }
 
   let(:superadmin)   { create(:user).tap { |u| u.roles << superadmin_role } }
   let(:admin)        { create(:user).tap { |u| u.roles << admin_role } }

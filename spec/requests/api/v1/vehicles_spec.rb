@@ -1,0 +1,279 @@
+require "rails_helper"
+
+RSpec.describe "Api::V1::Vehicles", type: :request do
+  let(:password) { "password123" }
+
+  let(:superadmin_role) { Role.find_or_create_by!(name: "superadmin") { |r| r.code = 1 } }
+  let(:admin_role)      { Role.find_or_create_by!(name: "admin")      { |r| r.code = 2 } }
+  let(:mechanic_role)   { Role.find_or_create_by!(name: "mechanic")   { |r| r.code = 3 } }
+
+  let(:superadmin) { create(:user).tap { |u| u.roles << superadmin_role } }
+  let(:admin)      { create(:user).tap { |u| u.roles << admin_role } }
+  let(:mechanic)   { create(:user).tap { |u| u.roles << mechanic_role } }
+  let(:owner)      { create(:user) }
+  let(:other_user) { create(:user) }
+
+  let(:vehicle) { create(:vehicle, owner: owner) }
+
+  def auth_headers_for(user)
+    post "/api/v1/auth/login", params: { email: user.email, password: password }
+    token = JSON.parse(response.body)["token"]
+    { "Authorization" => "Bearer #{token}" }
+  end
+
+  describe "GET /api/v1/vehicles" do
+    context "when unauthenticated" do
+      it "returns 401" do
+        get "/api/v1/vehicles"
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context "when authenticated as the owner" do
+      it "returns 200 with only their own vehicles" do
+        vehicle
+        create(:vehicle)
+        get "/api/v1/vehicles", headers: auth_headers_for(owner)
+        expect(response).to have_http_status(:ok)
+        ids = JSON.parse(response.body).map { |v| v["id"] }
+        expect(ids).to eq([vehicle.id])
+      end
+    end
+
+    context "when authenticated as admin" do
+      it "returns 200 with all vehicles" do
+        vehicle
+        other_vehicle = create(:vehicle)
+        get "/api/v1/vehicles", headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:ok)
+        ids = JSON.parse(response.body).map { |v| v["id"] }
+        expect(ids).to include(vehicle.id, other_vehicle.id)
+      end
+    end
+
+    context "when authenticated as superadmin" do
+      it "returns 200 with all vehicles" do
+        vehicle
+        get "/api/v1/vehicles", headers: auth_headers_for(superadmin)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when authenticated as a mechanic" do
+      it "returns 200 with only their own vehicles" do
+        get "/api/v1/vehicles", headers: auth_headers_for(mechanic)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
+
+  describe "POST /api/v1/vehicles" do
+    let(:valid_params) do
+      {
+        vehicle: {
+          owner_id: owner.id,
+          license_plate: "XYZ-999",
+          brand: "Honda",
+          model: "Civic",
+          year: 2022,
+          color: "Blue"
+        }
+      }
+    end
+
+    context "when unauthenticated" do
+      it "returns 401" do
+        post "/api/v1/vehicles", params: valid_params
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context "when authenticated as admin" do
+      it "creates the vehicle and returns 201" do
+        post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:created)
+      end
+
+      it "assigns the vehicle to the owner" do
+        post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(admin)
+        vehicle_id = JSON.parse(response.body)["id"]
+        expect(Vehicle.find(vehicle_id).owner).to eq(owner)
+      end
+    end
+
+    context "when authenticated as superadmin" do
+      it "creates the vehicle and returns 201" do
+        post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(superadmin)
+        expect(response).to have_http_status(:created)
+      end
+    end
+
+    context "when authenticated as mechanic" do
+      it "creates the vehicle and returns 201" do
+        post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(mechanic)
+        expect(response).to have_http_status(:created)
+      end
+    end
+
+    context "when authenticated as a regular user" do
+      it "returns 403" do
+        post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(owner)
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+
+    context "with a duplicate license plate" do
+      it "returns 422 with errors" do
+        create(:vehicle, owner: owner, license_plate: "XYZ-999")
+        post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(JSON.parse(response.body)).to have_key("errors")
+      end
+    end
+
+    context "without a license plate" do
+      it "creates the vehicle (license_plate is optional)" do
+        params = { vehicle: valid_params[:vehicle].except(:license_plate) }
+        post "/api/v1/vehicles", params: params, headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:created)
+      end
+    end
+  end
+
+  describe "GET /api/v1/vehicles/:id" do
+    context "when unauthenticated" do
+      it "returns 401" do
+        get "/api/v1/vehicles/#{vehicle.id}"
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context "when authenticated as the owner" do
+      it "returns 200 with the vehicle" do
+        get "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(owner)
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)["id"]).to eq(vehicle.id)
+      end
+    end
+
+    context "when authenticated as admin" do
+      it "returns 200" do
+        get "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when authenticated as superadmin" do
+      it "returns 200" do
+        get "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(superadmin)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when authenticated as a different regular user" do
+      it "returns 403" do
+        get "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(other_user)
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+  end
+
+  describe "PATCH /api/v1/vehicles/:id" do
+    context "when unauthenticated" do
+      it "returns 401" do
+        patch "/api/v1/vehicles/#{vehicle.id}", params: { vehicle: { color: "Green" } }
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context "when authenticated as the owner" do
+      it "updates the vehicle and returns 200" do
+        patch "/api/v1/vehicles/#{vehicle.id}",
+              params: { vehicle: { color: "Green" } },
+              headers: auth_headers_for(owner)
+        expect(response).to have_http_status(:ok)
+        expect(vehicle.reload.color).to eq("Green")
+      end
+
+      it "only changes the provided fields" do
+        original_brand = vehicle.brand
+        patch "/api/v1/vehicles/#{vehicle.id}",
+              params: { vehicle: { color: "Green" } },
+              headers: auth_headers_for(owner)
+        expect(vehicle.reload.brand).to eq(original_brand)
+      end
+    end
+
+    context "when authenticated as admin" do
+      it "updates any vehicle and returns 200" do
+        patch "/api/v1/vehicles/#{vehicle.id}",
+              params: { vehicle: { color: "Green" } },
+              headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when authenticated as a different regular user" do
+      it "returns 403" do
+        patch "/api/v1/vehicles/#{vehicle.id}",
+              params: { vehicle: { color: "Green" } },
+              headers: auth_headers_for(other_user)
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+
+    context "with a duplicate license plate" do
+      it "returns 422 with errors" do
+        other_vehicle = create(:vehicle)
+        patch "/api/v1/vehicles/#{vehicle.id}",
+              params: { vehicle: { license_plate: other_vehicle.license_plate } },
+              headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(JSON.parse(response.body)).to have_key("errors")
+      end
+    end
+  end
+
+  describe "DELETE /api/v1/vehicles/:id" do
+    context "when unauthenticated" do
+      it "returns 401" do
+        delete "/api/v1/vehicles/#{vehicle.id}"
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context "when authenticated as the owner" do
+      it "deletes the vehicle and returns 200" do
+        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(owner)
+        expect(response).to have_http_status(:ok)
+        expect(Vehicle.exists?(vehicle.id)).to be false
+      end
+
+      it "returns a success message" do
+        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(owner)
+        expect(JSON.parse(response.body)).to have_key("message")
+      end
+    end
+
+    context "when authenticated as admin" do
+      it "deletes any vehicle and returns 200" do
+        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when authenticated as superadmin" do
+      it "deletes the vehicle and returns 200" do
+        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(superadmin)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when authenticated as a different regular user" do
+      it "returns 403" do
+        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(other_user)
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+  end
+end

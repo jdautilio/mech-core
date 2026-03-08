@@ -13,6 +13,10 @@ class ApiError
     { code:, message:, detail: }
   end
 
+  def as_json(_options = nil)
+    to_h
+  end
+
   def self.record_not_found(detail: nil)
     new(Codes::RECORD_NOT_FOUND, detail:)
   end

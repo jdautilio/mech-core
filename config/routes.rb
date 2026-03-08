@@ -9,6 +9,8 @@ Rails.application.routes.draw do
       resources :users, only: [:index, :show, :create, :update, :destroy] do
         resources :roles, only: [:index, :create, :destroy], param: :code, controller: "users/roles"
       end
+
+      resources :vehicles
     end
   end
 

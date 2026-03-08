@@ -3,4 +3,5 @@ en:
     messages:
       record_not_found: "Record not found"
       invalid_parameters: "Invalid parameters"
+      parameter_missing: "Parameter missing"
 
