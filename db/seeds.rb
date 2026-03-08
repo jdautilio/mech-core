@@ -12,7 +12,7 @@ ActiveRecord::Base.transaction do
       user.last_name  = "Test"
     end
 
-    superadmin.roles << Role.find_by(name: "superadmin")
+    superadmin.roles = [Role.find_by(name: "superadmin")]
 
     admin = User.find_or_create_by!(email: "admin@test.com") do |user|
       user.password   = "dfdfdfdf"
@@ -20,6 +20,6 @@ ActiveRecord::Base.transaction do
       user.last_name  = "Test"
     end
 
-    admin.roles << Role.find_by(name: "admin")
+    admin.roles = [Role.find_by(name: "admin")]
   end
 end

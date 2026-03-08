@@ -6,7 +6,9 @@ Rails.application.routes.draw do
         delete "logout", to: "sessions#destroy"
       end
 
-      resources :users, only: [:index, :show, :create, :update, :destroy]
+      resources :users, only: [:index, :show, :create, :update, :destroy] do
+        resources :roles, only: [:index, :create, :destroy], param: :code, controller: "users/roles"
+      end
     end
   end
 

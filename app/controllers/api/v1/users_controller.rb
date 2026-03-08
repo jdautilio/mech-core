@@ -15,7 +15,7 @@ module Api
       end
 
       def create
-        @user = Users::CreateUserService.call(user_params)
+        @user = ::Users::CreateUserService.call(user_params)
 
         if @user.persisted?
           render json: @user, status: :created
@@ -25,7 +25,7 @@ module Api
       end
 
       def update
-        if Users::UpdateUserService.call(@user, user_params)
+        if ::Users::UpdateUserService.call(@user, user_params)
           render json: @user, status: :ok
         else
           render json: @user.errors, status: :unprocessable_entity
