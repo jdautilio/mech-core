@@ -1,4 +1,5 @@
 Rails.application.routes.draw do
+  get "/docs", to: "docs#index"
   namespace :api do
     namespace :v1 do
       namespace :auth do
@@ -11,6 +12,7 @@ Rails.application.routes.draw do
       end
 
       resources :vehicles
+      resources :service_records
     end
   end
 
