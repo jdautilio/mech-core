@@ -1,0 +1,905 @@
+openapi: "3.0.3"
+info:
+  title: Mech API
+  version: "1.0.0"
+  description: |
+    REST API v1 for the Mech mechanic shop platform.
+
+    ## Authentication
+    Most endpoints require a JWT Bearer token obtained via `POST /auth/login`.
+    Pass it in the `Authorization` header as `Bearer <token>`.
+
+    ## Roles
+    | Role       | Code |
+    |------------|------|
+    | superadmin | 1    |
+    | admin      | 2    |
+    | mechanic   | 3    |
+    | customer   | 4    |
+
+servers:
+  - url: /api/v1
+    description: v1
+
+tags:
+  - name: Auth
+    description: Authentication
+  - name: Users
+    description: User management
+  - name: Roles
+    description: User role assignment
+  - name: Vehicles
+    description: Vehicle management
+  - name: Service Records
+    description: Vehicle service records
+
+security:
+  - bearerAuth: []
+
+paths:
+
+  # ─── AUTH ────────────────────────────────────────────────────────────────────
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: admin@test.com
+                password:
+                  type: string
+                  format: password
+                  example: dfdfdfdf
+      responses:
+        "201":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiJ9...
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/logout:
+    delete:
+      tags: [Auth]
+      summary: Log out
+      responses:
+        "204":
+          description: Logged out
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ─── USERS ───────────────────────────────────────────────────────────────────
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List users
+      description: |
+        Returns users visible to the current user.
+        - **Admin**: all users except other admins and superadmins
+        - **Superadmin**: all users
+        - Others: forbidden
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+    post:
+      tags: [Users]
+      summary: Create a user
+      description: Allowed for admin, superadmin, and mechanic.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user]
+              properties:
+                user:
+                  $ref: "#/components/schemas/UserWrite"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+
+    get:
+      tags: [Users]
+      summary: Get a user
+      description: |
+        - Users can view their own profile
+        - Admin can view regular users
+        - Superadmin can view anyone
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      tags: [Users]
+      summary: Update a user
+      description: |
+        - Users can update their own profile
+        - Admin can update regular users (not other admins or superadmins)
+        - Superadmin can update anyone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user]
+              properties:
+                user:
+                  $ref: "#/components/schemas/UserWrite"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+    delete:
+      tags: [Users]
+      summary: Delete a user
+      description: |
+        - Admin can delete regular users (not other admins or superadmins)
+        - Superadmin can delete anyone
+      responses:
+        "200":
+          $ref: "#/components/responses/MessageOk"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── ROLES ───────────────────────────────────────────────────────────────────
+
+  /users/{user_id}/roles:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      tags: [Roles]
+      summary: List roles for a user
+      description: Allowed for the user themselves, admin, and superadmin.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Role"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    post:
+      tags: [Roles]
+      summary: Assign a role to a user
+      description: |
+        Allowed for **superadmin** only. Idempotent — assigning a role the user already has has no effect.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: object
+                  required: [code]
+                  properties:
+                    code:
+                      type: integer
+                      example: 3
+                      description: Role code (1=superadmin, 2=admin, 3=mechanic, 4=customer)
+      responses:
+        "200":
+          description: Updated list of user's roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Role"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /users/{user_id}/roles/{code}:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 3
+
+    delete:
+      tags: [Roles]
+      summary: Remove a role from a user
+      description: Allowed for **superadmin** only.
+      responses:
+        "200":
+          $ref: "#/components/responses/MessageOk"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── VEHICLES ────────────────────────────────────────────────────────────────
+
+  /vehicles:
+    get:
+      tags: [Vehicles]
+      summary: List vehicles
+      description: |
+        Returns vehicles scoped to the current user.
+        - **Admin / Superadmin**: all vehicles
+        - **Others**: only vehicles they own
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Vehicles]
+      summary: Create a vehicle
+      description: Allowed for admin, superadmin, and mechanic.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vehicle]
+              properties:
+                vehicle:
+                  $ref: "#/components/schemas/VehicleWrite"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /vehicles/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+
+    get:
+      tags: [Vehicles]
+      summary: Get a vehicle
+      description: Allowed for the vehicle's owner, admin, and superadmin.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      tags: [Vehicles]
+      summary: Update a vehicle
+      description: Allowed for the vehicle's owner, admin, and superadmin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vehicle]
+              properties:
+                vehicle:
+                  $ref: "#/components/schemas/VehicleWrite"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+    delete:
+      tags: [Vehicles]
+      summary: Delete a vehicle
+      description: Allowed for the vehicle's owner, admin, and superadmin.
+      responses:
+        "200":
+          $ref: "#/components/responses/MessageOk"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── SERVICE RECORDS ─────────────────────────────────────────────────────────
+
+  /service_records:
+    get:
+      tags: [Service Records]
+      summary: List service records
+      description: |
+        Returns service records scoped to the current user.
+        - **Admin / Superadmin**: all records
+        - **Mechanic**: only records assigned to them
+        - **Others**: only records for their vehicles
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ServiceRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Service Records]
+      summary: Create a service record
+      description: Allowed for admin, superadmin, and mechanic.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service_record]
+              properties:
+                service_record:
+                  $ref: "#/components/schemas/ServiceRecordWrite"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /service_records/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+
+    get:
+      tags: [Service Records]
+      summary: Get a service record
+      description: Allowed for admin, superadmin, the assigned mechanic, and the vehicle's owner.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      tags: [Service Records]
+      summary: Update a service record
+      description: Allowed for admin, superadmin, and the assigned mechanic.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service_record]
+              properties:
+                service_record:
+                  $ref: "#/components/schemas/ServiceRecordWrite"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+    delete:
+      tags: [Service Records]
+      summary: Delete a service record
+      description: Allowed for admin and superadmin only.
+      responses:
+        "200":
+          $ref: "#/components/responses/MessageOk"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+# ─── COMPONENTS ──────────────────────────────────────────────────────────────
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Invalid or expired token
+
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Forbidden
+
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorsResponse"
+          example:
+            errors:
+              - code: record_not_found
+                message: Record not found
+                detail: Couldn't find record with id 'uuid'
+
+    UnprocessableEntity:
+      description: Unprocessable entity
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorsResponse"
+          example:
+            errors:
+              - code: invalid_parameters
+                message: Invalid parameters
+                detail: email is invalid
+
+    MessageOk:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+
+  schemas:
+
+    # ── Error ──────────────────────────────────────────────────────────────────
+
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+          enum: [record_not_found, invalid_parameters, parameter_missing]
+          example: invalid_parameters
+        message:
+          type: string
+          example: Invalid parameters
+        detail:
+          type: string
+          nullable: true
+          example: email is invalid
+
+    ErrorsResponse:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiError"
+
+    # ── User ───────────────────────────────────────────────────────────────────
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+          nullable: true
+        last_name:
+          type: string
+          nullable: true
+        national_id:
+          type: string
+          nullable: true
+        phone_number:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UserWrite:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          example: password123
+        password_confirmation:
+          type: string
+          format: password
+          example: password123
+        first_name:
+          type: string
+          example: John
+        last_name:
+          type: string
+          example: Doe
+        national_id:
+          type: string
+          nullable: true
+          example: "12345678"
+        phone_number:
+          type: string
+          example: "(11) 412-3456"
+
+    # ── Role ───────────────────────────────────────────────────────────────────
+
+    Role:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: mechanic
+        code:
+          type: integer
+          example: 3
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    # ── Vehicle ────────────────────────────────────────────────────────────────
+
+    Vehicle:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner_id:
+          type: string
+          format: uuid
+        license_plate:
+          type: string
+          nullable: true
+          example: XYZ-999
+        brand:
+          type: string
+          nullable: true
+          example: Honda
+        model:
+          type: string
+          nullable: true
+          example: Civic
+        year:
+          type: integer
+          nullable: true
+          example: 2022
+        color:
+          type: string
+          nullable: true
+          example: Blue
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    VehicleWrite:
+      type: object
+      properties:
+        owner_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
+        license_plate:
+          type: string
+          nullable: true
+          example: XYZ-999
+        brand:
+          type: string
+          example: Honda
+        model:
+          type: string
+          example: Civic
+        year:
+          type: integer
+          example: 2022
+        color:
+          type: string
+          example: Blue
+
+    # ── ServiceRecord ──────────────────────────────────────────────────────────
+
+    ServiceRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: string
+          format: uuid
+        mechanic_id:
+          type: string
+          format: uuid
+          nullable: true
+        milage:
+          type: integer
+          nullable: true
+          example: 45000
+        service_type:
+          type: string
+          nullable: true
+          example: Oil Change
+        description:
+          type: string
+          nullable: true
+          example: Changed oil and filter
+        internal_notes:
+          type: string
+          nullable: true
+          example: Recommend belt replacement soon
+        customer_notes:
+          type: string
+          nullable: true
+          example: Customer noted squeaking
+        labor_cost:
+          type: string
+          format: decimal
+          nullable: true
+          example: "100.00"
+        parts_cost:
+          type: string
+          format: decimal
+          nullable: true
+          example: "50.00"
+        total_cost:
+          type: string
+          format: decimal
+          nullable: true
+          example: "150.00"
+        amount_paid:
+          type: string
+          format: decimal
+          nullable: true
+          example: "150.00"
+        paid:
+          type: boolean
+          example: false
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ServiceRecordWrite:
+      type: object
+      required: [vehicle_id]
+      properties:
+        vehicle_id:
+          type: string
+          format: uuid
+        mechanic_id:
+          type: string
+          format: uuid
+          nullable: true
+        milage:
+          type: integer
+          example: 45000
+        service_type:
+          type: string
+          example: Oil Change
+        description:
+          type: string
+          example: Changed oil and filter
+        internal_notes:
+          type: string
+          example: Recommend belt replacement soon
+        customer_notes:
+          type: string
+          example: Customer noted squeaking
+        labor_cost:
+          type: number
+          format: float
+          minimum: 0
+          example: 100.00
+        parts_cost:
+          type: number
+          format: float
+          minimum: 0
+          example: 50.00
+        total_cost:
+          type: number
+          format: float
+          minimum: 0
+          example: 150.00
+        amount_paid:
+          type: number
+          format: float
+          minimum: 0
+          example: 150.00
+        paid:
+          type: boolean
+          example: false
