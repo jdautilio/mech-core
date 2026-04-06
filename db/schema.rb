@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_06_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_06_123000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pg_trgm"
   enable_extension "pgcrypto"
 
   create_table "role_users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -65,7 +66,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_06_120000) do
     t.string "phone_number"
     t.datetime "updated_at", null: false
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["email"], name: "index_users_on_email_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["first_name"], name: "index_users_on_first_name_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["last_name"], name: "index_users_on_last_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["national_id"], name: "index_users_on_national_id", unique: true
+    t.index ["phone_number"], name: "index_users_on_phone_number_trgm", opclass: :gin_trgm_ops, using: :gin
   end
 
   create_table "vehicles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -77,7 +82,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_06_120000) do
     t.uuid "owner_id", null: false
     t.datetime "updated_at", null: false
     t.integer "year"
+    t.index ["brand"], name: "index_vehicles_on_brand_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["color"], name: "index_vehicles_on_color_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["license_plate"], name: "index_vehicles_on_license_plate", unique: true
+    t.index ["license_plate"], name: "index_vehicles_on_license_plate_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["model"], name: "index_vehicles_on_model_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["owner_id"], name: "index_vehicles_on_owner_id"
   end
 

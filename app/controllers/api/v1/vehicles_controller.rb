@@ -6,6 +6,10 @@ module Api
 
       def index
         @vehicles = policy_scope(Vehicle)
+          .search(params[:q])
+          .ordered_by_last_service
+          .preload(:user)
+
         render json: @vehicles
       end
 

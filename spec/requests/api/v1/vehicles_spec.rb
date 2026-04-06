@@ -60,9 +60,50 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
     end
 
     context "when authenticated as a mechanic" do
-      it "returns 200 with only their own vehicles" do
+      it "returns 200 with all vehicles" do
+        vehicle
+        other_vehicle = create(:vehicle)
         get "/api/v1/vehicles", headers: auth_headers_for(mechanic)
         expect(response).to have_http_status(:ok)
+        ids = JSON.parse(response.body).map { |v| v["id"] }
+        expect(ids).to include(vehicle.id, other_vehicle.id)
+      end
+    end
+
+    context "when filtering by query" do
+      let!(:matching_vehicle) do
+        create(
+          :vehicle,
+          brand: "Honda",
+          model: "Civic",
+          license_plate: "ABC-999",
+          owner: create(:user, first_name: "Maria", phone_number: "555-0100", email: "maria@example.com")
+        )
+      end
+      let!(:other_vehicle) { create(:vehicle, brand: "Ford", license_plate: "ZZZ-111") }
+
+      it "matches vehicle attributes" do
+        get "/api/v1/vehicles", params: { q: "civic" }, headers: auth_headers_for(admin)
+        ids = JSON.parse(response.body).map { |v| v["id"] }
+        expect(ids).to eq([matching_vehicle.id])
+      end
+
+      it "matches associated user attributes" do
+        get "/api/v1/vehicles", params: { q: "555-0100" }, headers: auth_headers_for(admin)
+        ids = JSON.parse(response.body).map { |v| v["id"] }
+        expect(ids).to eq([matching_vehicle.id])
+      end
+
+      it "orders vehicles by latest service date" do
+        older_vehicle = create(:vehicle, license_plate: "OLD-001")
+        newer_vehicle = create(:vehicle, license_plate: "NEW-001")
+        create(:service_record, vehicle: older_vehicle, updated_at: 3.days.ago)
+        create(:service_record, vehicle: newer_vehicle, updated_at: 1.day.ago)
+
+        get "/api/v1/vehicles", headers: auth_headers_for(admin)
+        ids = JSON.parse(response.body).map { |v| v["id"] }
+
+        expect(ids.index(newer_vehicle.id)).to be < ids.index(older_vehicle.id)
       end
     end
   end

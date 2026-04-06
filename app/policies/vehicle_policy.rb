@@ -23,7 +23,7 @@ class VehiclePolicy < ApplicationPolicy
 
   class Scope < ApplicationPolicy::Scope
     def resolve
-      if has_admin_privileges?
+      if has_admin_privileges? || user.has_role?(:mechanic)
         scope.all
       else
         scope.where(owner_id: user.id)
