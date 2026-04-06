@@ -34,9 +34,9 @@ RSpec.describe "Users", type: :request do
     end
 
     context "when authenticated as mechanic" do
-      it "returns 403" do
+      it "returns 200 with non-admin users" do
         get "/api/v1/users", headers: auth_headers_for(mechanic)
-        expect(response).to have_http_status(:forbidden)
+        expect(response).to have_http_status(:ok)
       end
     end
 
@@ -64,6 +64,29 @@ RSpec.describe "Users", type: :request do
         get "/api/v1/users", headers: auth_headers_for(admin)
         ids = JSON.parse(response.body).map { |u| u["id"] }
         expect(ids).not_to include(superadmin.id)
+      end
+
+      it "filters by name, email, phone, and national id" do
+        matching_user = create(
+          :user,
+          first_name: "Maria",
+          last_name: "Lopez",
+          email: "maria.lopez@example.com",
+          phone_number: "555-0100",
+          national_id: "40123123"
+        )
+        create(:user, first_name: "Other", email: "other@example.com")
+
+        aggregate_failures do
+          get "/api/v1/users", params: { q: "Maria Lopez" }, headers: auth_headers_for(admin)
+          expect(JSON.parse(response.body).map { |u| u["id"] }).to eq([matching_user.id])
+
+          get "/api/v1/users", params: { q: "555-0100" }, headers: auth_headers_for(admin)
+          expect(JSON.parse(response.body).map { |u| u["id"] }).to eq([matching_user.id])
+
+          get "/api/v1/users", params: { q: "40123123" }, headers: auth_headers_for(admin)
+          expect(JSON.parse(response.body).map { |u| u["id"] }).to eq([matching_user.id])
+        end
       end
     end
 

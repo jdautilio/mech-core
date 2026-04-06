@@ -6,6 +6,7 @@ module Api
 
       def index
         @users = policy_scope(User)
+          .search(params[:q])
 
         render json: @users
       end

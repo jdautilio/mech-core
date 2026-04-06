@@ -1,6 +1,6 @@
 class UserPolicy < ApplicationPolicy
   def index?
-    has_admin_privileges?
+    has_admin_privileges? || user.has_role?(:mechanic)
   end
 
   def show?
@@ -30,6 +30,8 @@ class UserPolicy < ApplicationPolicy
   class Scope < ApplicationPolicy::Scope
     def resolve
       if user.has_role?(:admin)
+        scope.where.not(id: User.with_roles(%w[admin superadmin]).select(:id))
+      elsif user.has_role?(:mechanic)
         scope.where.not(id: User.with_roles(%w[admin superadmin]).select(:id))
       elsif user.has_role?(:superadmin)
         scope.all

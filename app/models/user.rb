@@ -1,4 +1,12 @@
 class User < ApplicationRecord
+  SEARCH_COLUMNS = %w[
+    first_name
+    last_name
+    email
+    phone_number
+    national_id
+  ].freeze
+
   has_secure_password
 
   validates :email, uniqueness: { case_sensitive: false },
@@ -19,6 +27,22 @@ class User < ApplicationRecord
 
   scope :with_roles, ->(role_names) {
     joins(:roles).where(roles: { name: role_names }).distinct
+  }
+
+  scope :search, ->(query) {
+    if query.present?
+      normalized_query = "%#{sanitize_sql_like(query.strip)}%"
+
+      where(
+        [
+          SEARCH_COLUMNS.map { |column| "users.#{column} ILIKE :query" }.join(" OR "),
+          "CONCAT_WS(' ', users.first_name, users.last_name) ILIKE :query"
+        ].join(" OR "),
+        query: normalized_query
+      )
+    else
+      all
+    end
   }
 
   def has_role?(role_name)
