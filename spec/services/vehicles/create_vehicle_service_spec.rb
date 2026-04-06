@@ -51,6 +51,22 @@ RSpec.describe Vehicles::CreateVehicleService do
         expect(result.data.user).to be_present
         expect(result.data.user.first_name).to eq("Jane")
       end
+
+      it "reuses an existing user when the email already exists" do
+        existing_user = create(:user, email: "jane@example.com", national_id: nil)
+
+        result = described_class.call(
+          params.except(:user_id).merge(
+            user_attributes: {
+              first_name: "Jane",
+              email: "jane@example.com"
+            }
+          )
+        )
+
+        expect(result).to be_success
+        expect(result.data.user).to eq(existing_user)
+      end
     end
 
     context "with a duplicate license plate" do
@@ -80,6 +96,18 @@ RSpec.describe Vehicles::CreateVehicleService do
       it "does not persist the vehicle" do
         expect { described_class.call({ user_id: user.id, license_plate: "DUP-123" }) }
           .not_to change(Vehicle, :count)
+      end
+
+      it "does not leave behind a created user when vehicle creation fails" do
+        params = {
+          license_plate: "DUP-123",
+          user_attributes: {
+            first_name: "Jane",
+            email: "jane.driver@example.com"
+          }
+        }
+
+        expect { described_class.call(params) }.not_to change(User, :count)
       end
     end
   end
