@@ -140,6 +140,21 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
         expect(response).to have_http_status(:created)
       end
 
+      it "creates the vehicle for an existing associated user" do
+        existing_user = create(:user)
+        params = {
+          vehicle: valid_params[:vehicle]
+            .except(:user_attributes)
+            .merge(user_id: existing_user.id)
+        }
+
+        post "/api/v1/vehicles", params: params, headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:created)
+
+        created_vehicle = Vehicle.find(JSON.parse(response.body)["id"])
+        expect(created_vehicle.user).to eq(existing_user)
+      end
+
       it "assigns the vehicle to a created associated user" do
         post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(admin)
         vehicle_id = JSON.parse(response.body)["id"]
