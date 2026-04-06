@@ -7,6 +7,8 @@ FactoryBot.define do
 
     service_type   { "Oil Change" }
     description    { "Changed oil and filter" }
+    start_date     { Date.new(2026, 4, 1) }
+    finish_date    { Date.new(2026, 4, 2) }
     internal_notes { "Test internal notes" }
     customer_notes { "Test customer notes" }
 

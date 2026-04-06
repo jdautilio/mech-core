@@ -50,7 +50,8 @@ module Api
 
       def service_record_params
         params.require(:service_record).permit(
-          :vehicle_id, :mechanic_id, :milage, :service_type, :description,
+          :vehicle_id, :mechanic_id, :milage, :service_type, :service_title, :description,
+          :start_date, :finish_date,
           :internal_notes, :customer_notes, :labor_cost, :parts_cost,
           :total_cost, :amount_paid, :paid
         )

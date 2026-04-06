@@ -23,5 +23,11 @@ module ServiceRecords
     private
 
     attr_reader :service_record_params
+
+    def service_record_params
+      @service_record_params.transform_keys do |key|
+        key.to_s == "service_title" ? :service_type : key
+      end
+    end
   end
 end

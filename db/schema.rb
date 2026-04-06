@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_05_032515) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_06_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -39,6 +39,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_032515) do
     t.datetime "created_at", null: false
     t.string "customer_notes"
     t.text "description"
+    t.date "finish_date"
     t.string "internal_notes"
     t.decimal "labor_cost", precision: 10, scale: 2
     t.uuid "mechanic_id"
@@ -46,6 +47,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_032515) do
     t.boolean "paid", default: false
     t.decimal "parts_cost", precision: 10, scale: 2
     t.string "service_type"
+    t.date "start_date"
     t.decimal "total_cost", precision: 10, scale: 2
     t.datetime "updated_at", null: false
     t.uuid "vehicle_id", null: false
