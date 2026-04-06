@@ -50,6 +50,6 @@ class ServiceRecordPolicy < ApplicationPolicy
   end
 
   def vehicle_owner?
-    record.is_a?(ServiceRecord) && record.vehicle.owner == user
+    record.is_a?(ServiceRecord) && record.vehicle.user == user
   end
 end

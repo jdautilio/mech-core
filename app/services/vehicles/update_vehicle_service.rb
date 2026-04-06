@@ -22,5 +22,11 @@ module Vehicles
     private
 
     attr_reader :vehicle, :vehicle_params
+
+    def vehicle_params
+      @vehicle_params.transform_keys do |key|
+        key.to_s == "user_id" ? :owner_id : key
+      end
+    end
   end
 end

@@ -26,7 +26,7 @@ class VehiclePolicy < ApplicationPolicy
       if has_admin_privileges?
         scope.all
       else
-        scope.where(owner: user)
+        scope.where(owner_id: user.id)
       end
     end
 
@@ -44,6 +44,6 @@ class VehiclePolicy < ApplicationPolicy
   end
 
   def owns_vehicle?
-    record.is_a?(Vehicle) && record.owner == user
+    record.is_a?(Vehicle) && record.user == user
   end
 end

@@ -49,7 +49,7 @@ module Api
       end
 
       def vehicle_params
-        params.require(:vehicle).permit(:owner_id, :license_plate, :brand, :model, :year, :color)
+        params.require(:vehicle).permit(:owner_id, :user_id, :license_plate, :brand, :model, :year, :color)
       end
     end
   end
