@@ -1,5 +1,6 @@
 class Vehicle < ApplicationRecord
-  validates :license_plate, uniqueness: { case_sensitive: false }, allow_nil: true
+  validates :license_plate, presence: true,
+                           uniqueness: { case_sensitive: false }
 
   belongs_to :user, class_name: "User", foreign_key: :owner_id, inverse_of: :vehicles
 
@@ -7,6 +8,9 @@ class Vehicle < ApplicationRecord
   alias_method :owner=, :user=
 
   def as_json(options = nil)
-    super(options).merge("user_id" => owner_id)
+    super(options).merge(
+      "user_id" => owner_id,
+      "user" => user&.slice("id", "first_name", "last_name", "email", "phone_number", "national_id")
+    )
   end
 end

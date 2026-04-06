@@ -21,7 +21,7 @@ RSpec.describe Vehicle, type: :model do
 
     it "is valid without license_plate" do
       subject.license_plate = nil
-      expect(subject).to be_valid
+      expect(subject).not_to be_valid
     end
 
     it "is not valid with a duplicate license_plate" do

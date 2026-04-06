@@ -1,8 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Vehicles::UpdateVehicleService do
-  let(:owner)   { create(:user) }
-  let(:vehicle) { create(:vehicle, owner: owner, color: "Red", brand: "Toyota") }
+  let(:user)    { create(:user) }
+  let(:vehicle) { create(:vehicle, owner: user, color: "Red", brand: "Toyota") }
 
   describe ".call" do
     context "with valid params" do
@@ -25,6 +25,11 @@ RSpec.describe Vehicles::UpdateVehicleService do
       it "only changes the provided fields" do
         described_class.call(vehicle, { color: "Blue" })
         expect(vehicle.reload.brand).to eq("Toyota")
+      end
+
+      it "updates the associated user when nested user attributes are provided" do
+        described_class.call(vehicle, { user_attributes: { first_name: "Updated" } })
+        expect(vehicle.reload.user.first_name).to eq("Updated")
       end
     end
 

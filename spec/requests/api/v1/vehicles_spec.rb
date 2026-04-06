@@ -10,10 +10,10 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
   let(:superadmin) { create(:user).tap { |u| u.roles << superadmin_role } }
   let(:admin)      { create(:user).tap { |u| u.roles << admin_role } }
   let(:mechanic)   { create(:user).tap { |u| u.roles << mechanic_role } }
-  let(:owner)      { create(:user) }
+  let(:vehicle_user) { create(:user) }
   let(:other_user) { create(:user) }
 
-  let(:vehicle) { create(:vehicle, owner: owner) }
+  let(:vehicle) { create(:vehicle, owner: vehicle_user) }
 
   def auth_headers_for(user)
     post "/api/v1/auth/login", params: { email: user.email, password: password }
@@ -33,7 +33,7 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
       it "returns 200 with only their own vehicles" do
         vehicle
         create(:vehicle)
-        get "/api/v1/vehicles", headers: auth_headers_for(owner)
+        get "/api/v1/vehicles", headers: auth_headers_for(vehicle_user)
         expect(response).to have_http_status(:ok)
         ids = JSON.parse(response.body).map { |v| v["id"] }
         expect(ids).to eq([vehicle.id])
@@ -71,12 +71,17 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
     let(:valid_params) do
       {
         vehicle: {
-          owner_id: owner.id,
           license_plate: "XYZ-999",
           brand: "Honda",
           model: "Civic",
           year: 2022,
-          color: "Blue"
+          color: "Blue",
+          user_attributes: {
+            first_name: "Alex",
+            last_name: "Driver",
+            email: "alex@example.com",
+            phone_number: "(11) 412-3456"
+          }
         }
       }
     end
@@ -94,10 +99,12 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
         expect(response).to have_http_status(:created)
       end
 
-      it "assigns the vehicle to the owner" do
+      it "assigns the vehicle to a created associated user" do
         post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(admin)
         vehicle_id = JSON.parse(response.body)["id"]
-        expect(Vehicle.find(vehicle_id).owner).to eq(owner)
+        created_vehicle = Vehicle.find(vehicle_id)
+        expect(created_vehicle.user).to be_present
+        expect(created_vehicle.user.first_name).to eq("Alex")
       end
     end
 
@@ -117,14 +124,14 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
 
     context "when authenticated as a regular user" do
       it "returns 403" do
-        post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(owner)
+        post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(vehicle_user)
         expect(response).to have_http_status(:forbidden)
       end
     end
 
     context "with a duplicate license plate" do
       it "returns 422 with errors" do
-        create(:vehicle, owner: owner, license_plate: "XYZ-999")
+        create(:vehicle, owner: vehicle_user, license_plate: "XYZ-999")
         post "/api/v1/vehicles", params: valid_params, headers: auth_headers_for(admin)
         expect(response).to have_http_status(:unprocessable_entity)
         expect(JSON.parse(response.body)).to have_key("errors")
@@ -132,10 +139,21 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
     end
 
     context "without a license plate" do
-      it "creates the vehicle (license_plate is optional)" do
+      it "returns 422" do
         params = { vehicle: valid_params[:vehicle].except(:license_plate) }
         post "/api/v1/vehicles", params: params, headers: auth_headers_for(admin)
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+
+    context "without user data" do
+      it "creates the vehicle with a placeholder associated user" do
+        params = { vehicle: valid_params[:vehicle].except(:user_attributes) }
+        post "/api/v1/vehicles", params: params, headers: auth_headers_for(admin)
         expect(response).to have_http_status(:created)
+
+        created_vehicle = Vehicle.find(JSON.parse(response.body)["id"])
+        expect(created_vehicle.user).to be_present
       end
     end
   end
@@ -150,7 +168,7 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
 
     context "when authenticated as the owner" do
       it "returns 200 with the vehicle" do
-        get "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(owner)
+        get "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(vehicle_user)
         expect(response).to have_http_status(:ok)
         expect(JSON.parse(response.body)["id"]).to eq(vehicle.id)
       end
@@ -190,7 +208,7 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
       it "updates the vehicle and returns 200" do
         patch "/api/v1/vehicles/#{vehicle.id}",
               params: { vehicle: { color: "Green" } },
-              headers: auth_headers_for(owner)
+              headers: auth_headers_for(vehicle_user)
         expect(response).to have_http_status(:ok)
         expect(vehicle.reload.color).to eq("Green")
       end
@@ -199,8 +217,16 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
         original_brand = vehicle.brand
         patch "/api/v1/vehicles/#{vehicle.id}",
               params: { vehicle: { color: "Green" } },
-              headers: auth_headers_for(owner)
+              headers: auth_headers_for(vehicle_user)
         expect(vehicle.reload.brand).to eq(original_brand)
+      end
+
+      it "updates the associated user fields" do
+        patch "/api/v1/vehicles/#{vehicle.id}",
+              params: { vehicle: { user_attributes: { first_name: "Updated" } } },
+              headers: auth_headers_for(vehicle_user)
+        expect(response).to have_http_status(:ok)
+        expect(vehicle.reload.user.first_name).to eq("Updated")
       end
     end
 
@@ -244,13 +270,13 @@ RSpec.describe "Api::V1::Vehicles", type: :request do
 
     context "when authenticated as the owner" do
       it "deletes the vehicle and returns 200" do
-        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(owner)
+        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(vehicle_user)
         expect(response).to have_http_status(:ok)
         expect(Vehicle.exists?(vehicle.id)).to be false
       end
 
       it "returns a success message" do
-        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(owner)
+        delete "/api/v1/vehicles/#{vehicle.id}", headers: auth_headers_for(vehicle_user)
         expect(JSON.parse(response.body)).to have_key("message")
       end
     end
